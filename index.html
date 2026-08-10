@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Speed Keyboard - Online Edition</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: #0f172a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #landscape-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #0f172a;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #landscape-overlay .phone-icon {
+            font-size: 50px;
+            margin-bottom: 15px;
+            animation: rotatePhone 2s infinite ease-in-out;
+        }
+
+        @keyframes rotatePhone {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-90deg); }
+        }
+
+        #landscape-overlay h2 { color: #facc15; margin-bottom: 8px; font-size: 22px; }
+        #landscape-overlay p { color: #94a3b8; font-size: 14px; }
+
+        @media screen and (orientation: landscape) {
+            #landscape-overlay { display: none !important; }
+        }
+
+        .hud {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 4px;
+            z-index: 10;
+            flex-wrap: nowrap;
+            max-width: 98vw;
+        }
+
+        .stat-card {
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #38bdf8;
+            border-radius: 8px;
+            padding: 3px 6px;
+            text-align: center;
+            backdrop-filter: blur(5px);
+            min-width: 50px;
+        }
+
+        .stat-card.level-card { border-color: #facc15; background: rgba(42, 30, 15, 0.85); }
+        .stat-card .label { font-size: 9px; color: #94a3b8; }
+        .stat-card.level-card .label { color: #fef08a; }
+        .stat-card .value { font-size: 11px; font-weight: bold; color: #38bdf8; }
+        .stat-card.level-card .value { color: #facc15; }
+
+        /* شريط الأزرار العلوية المرن لمنع الاختفاء */
+        .top-bar {
+            position: absolute;
+            top: 48px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            z-index: 20;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 95%;
+            max-width: 600px;
+        }
+
+        .top-btn {
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #38bdf8;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 10px;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            white-space: nowrap;
+        }
+
+        #shiftLockBtn.active { background: #38bdf8; color: #0f172a; }
+        #rebirthBtn { background: linear-gradient(135deg, #a855f7, #ec4899); border: none; }
+        #shopBtn { background: linear-gradient(135deg, #f59e0b, #ef4444); border: none; }
+        #skinBtn { background: linear-gradient(135deg, #10b981, #06b6d4); border: none; }
+        #nameBtn { background: linear-gradient(135deg, #6366f1, #8b5cf6); border: none; }
+
+        /* نافذة الدردشة الأونلاين */
+        #chat-container {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            width: 200px;
+            height: 130px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            z-index: 30;
+            backdrop-filter: blur(4px);
+        }
+
+        #chat-messages {
+            flex: 1;
+            padding: 6px;
+            overflow-y: auto;
+            font-size: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .chat-msg { background: rgba(255, 255, 255, 0.05); padding: 3px 6px; border-radius: 4px; word-break: break-word; }
+        .chat-msg .user { color: #facc15; font-weight: bold; }
+
+        #chat-input-container {
+            display: flex;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #chat-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            padding: 5px 6px;
+            font-size: 10px;
+            outline: none;
+            width: 100px;
+        }
+
+        #chat-send {
+            background: #38bdf8;
+            color: #0f172a;
+            border: none;
+            padding: 5px 8px;
+            font-weight: bold;
+            font-size: 10px;
+            cursor: pointer;
+            border-bottom-left-radius: 9px;
+        }
+
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid #38bdf8;
+            border-radius: 16px;
+            padding: 18px;
+            z-index: 100;
+            display: none;
+            backdrop-filter: blur(10px);
+            width: 85%;
+            max-width: 440px;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .modal h2 { color: #facc15; text-align: center; margin-bottom: 10px; font-size: 16px; }
+        .modal-close {
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            background: none;
+            border: none;
+            color: #ef4444;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .shop-item {
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .shop-item h4 { font-size: 11px; margin-bottom: 4px; }
+        .shop-item button {
+            background: #38bdf8;
+            color: #0f172a;
+            border: none;
+            padding: 5px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 10px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .skin-box {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            margin: 0 auto 5px auto;
+            border: 2px solid #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+        }
+
+        .name-input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .name-input-group input {
+            background: #1e293b;
+            border: 1px solid #38bdf8;
+            padding: 8px;
+            border-radius: 8px;
+            color: #fff;
+            text-align: center;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .name-input-group button {
+            background: #facc15;
+            color: #0f172a;
+            border: none;
+            padding: 8px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .win-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.95);
+            border: 3px solid #facc15;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+        }
+
+        .win-modal-btns { display: flex; gap: 10px; justify-content: center; margin-top: 15px; }
+        .modal-btn { border: none; padding: 8px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 11px; }
+        .btn-claim { background: #facc15; color: #0f172a; }
+        .btn-continue { background: #38bdf8; color: #0f172a; }
+
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            border: 2px solid #38bdf8;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            pointer-events: none;
+            display: none;
+        }
+
+        #joystick-base {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 85px;
+            height: 85px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(56, 189, 248, 0.8);
+            border-radius: 50%;
+            backdrop-filter: blur(4px);
+            touch-action: none;
+            z-index: 20;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #joystick-thumb {
+            width: 34px;
+            height: 34px;
+            background: #38bdf8;
+            border-radius: 50%;
+            position: absolute;
+            pointer-events: none;
+        }
+
+        #jump-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 120px;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #ec4899, #be185d);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            color: #fff;
+            font-weight: bold;
+            font-size: 14px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            cursor: pointer;
+            touch-action: none;
+        }
+
+        #viewport { width: 100%; height: 100vh; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+
+    <div id="landscape-overlay">
+        <div class="phone-icon">📱</div>
+        <h2>الرجاء تدوير الشاشة</h2>
+        <p>لتتمكن من اللعب بشكل ممتاز، استخدم الوضع العريض (Landscape)</p>
+    </div>
+
+    <div class="hud">
+        <div class="stat-card level-card"><div class="label">اللفل ⭐</div><div class="value" id="levelVal">1</div></div>
+        <div class="stat-card"><div class="label">السرعة</div><div class="value" id="speedVal">1</div></div>
+        <div class="stat-card"><div class="label">الكؤوس 🏆</div><div class="value" id="trophyVal">0</div></div>
+        <div class="stat-card"><div class="label">الريبرث 🔄</div><div class="value" id="rebirthVal">0</div></div>
+        <div class="stat-card"><div class="label">المضاعف</div><div class="value" id="multiVal">x1</div></div>
+    </div>
+
+    <div class="top-bar">
+        <button class="top-btn" id="shiftLockBtn" onclick="toggleShiftLock()">Shift Lock: OFF</button>
+        <button class="top-btn" id="rebirthBtn" onclick="doRebirth()">ريبرث 🔄</button>
+        <button class="top-btn" id="shopBtn" onclick="openModal('shopModal')">المتجر 🛒</button>
+        <button class="top-btn" id="skinBtn" onclick="openModal('skinModal')">السكنات 🎨</button>
+        <button class="top-btn" id="nameBtn" onclick="openModal('nameModal')">الاسم 🏷️</button>
+    </div>
+
+    <!-- الدردشة -->
+    <div id="chat-container">
+        <div id="chat-messages">
+            <div class="chat-msg"><span class="user">النظام:</span> أهلاً بك في اللعبة!</div>
+        </div>
+        <div id="chat-input-container">
+            <input type="text" id="chat-input" placeholder="اكتب رسالة..." maxlength="60">
+            <button id="chat-send" onclick="sendChatMessage()">إرسال</button>
+        </div>
+    </div>
+
+    <!-- متجر تغيير الاسم -->
+    <div class="modal" id="nameModal">
+        <button class="modal-close" onclick="closeModal('nameModal')">✕</button>
+        <h2>🏷️ تعيين اسمك الخاص</h2>
+        <div class="name-input-group">
+            <input type="text" id="playerNameInput" placeholder="ادخل اسمك هنا..." maxlength="12">
+            <button onclick="savePlayerName()">حفظ الاسم</button>
+        </div>
+    </div>
+
+    <!-- متجر التطورات -->
+    <div class="modal" id="shopModal">
+        <button class="modal-close" onclick="closeModal('shopModal')">✕</button>
+        <h2>🛒 متجر التطورات</h2>
+
+        <div style="margin-bottom: 10px;">
+            <h3 style="color: #38bdf8; font-size: 12px; border-bottom: 1px solid #334155; padding-bottom: 3px;">✨ الهالات (Aura)</h3>
+            <div class="shop-grid">
+                <div class="shop-item">
+                    <h4>الهالة الحمراء</h4>
+                    <button onclick="buyAura('red', 3)">شراء (3 كؤوس)</button>
+                </div>
+                <div class="shop-item">
+                    <h4>الهالة الذهبية</h4>
+                    <button onclick="buyAura('gold', 8)">شراء (8 كؤوس)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- متجر السكنات بالوجوه -->
+    <div class="modal" id="skinModal">
+        <button class="modal-close" onclick="closeModal('skinModal')">✕</button>
+        <h2>🎨 اختر لون وشكل وجهك</h2>
+        <div class="shop-grid">
+            <div class="shop-item">
+                <div class="skin-box" style="background: #0284c7;">🙂</div>
+                <h4>الأزرق الملكي</h4>
+                <button onclick="setPlayerSkin(0x0284c7, '🙂')">تجهيز</button>
+            </div>
+            <div class="shop-item">
+                <div class="skin-box" style="background: #10b981;">😎</div>
+                <h4>الزمرد الأخضر</h4>
+                <button onclick="setPlayerSkin(0x10b981, '😎')">تجهيز</button>
+            </div>
+            <div class="shop-item">
+                <div class="skin-box" style="background: #f59e0b;">🔥</div>
+                <h4>البرتقالي الوهّاج</h4>
+                <button onclick="setPlayerSkin(0xF59E0B, '🔥')">تجهيز</button>
+            </div>
+            <div class="shop-item">
+                <div class="skin-box" style="background: #a855f7;">😈</div>
+                <h4>البنفسجي الساحر</h4>
+                <button onclick="setPlayerSkin(0xa855f7, '😈')">تجهيز</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="win-modal" id="winModal">
+        <h2 style="color: #facc15;">🎉 وصلت لنهاية الأوبي!</h2>
+        <p style="color: #cbd5e1; font-size: 12px; margin-top: 5px;">اختر ما تريد فعله الآن:</p>
+        <div class="win-modal-btns">
+            <button class="modal-btn btn-claim" onclick="claimTrophyAndRespawn()">أخذ الكأس والرجوع 🏆</button>
+            <button class="modal-btn btn-continue" onclick="claimTrophyAndContinue()">أخذ الكأس والإكمال 🚀</button>
+        </div>
+    </div>
+
+    <div class="crosshair" id="crosshair"></div>
+    <div id="joystick-base"><div id="joystick-thumb"></div></div>
+    <div id="jump-btn">قفز</div>
+    <div id="viewport"></div>
+
+    <script>
+        const socket = typeof io !== 'undefined' ? io() : null;
+        const otherPlayers = {};
+
+        // محرك الصوت
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
+
+        function playJumpSound() {
+            initAudio(); if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'sine'; const now = audioCtx.currentTime;
+            osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(480, now + 0.12);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.12);
+        }
+
+        function playStepSound() {
+            initAudio(); if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'triangle'; const now = audioCtx.currentTime;
+            osc.frequency.setValueAtTime(400 + Math.random() * 200, now);
+            gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.06);
+        }
+
+        let speed = 1, level = 1, trophies = 0, rebirths = 0, shiftLock = false, trophyClaimedInThisRun = false;
+        let playerName = "لاعب " + Math.floor(Math.random() * 899 + 100);
+        let playerSkinHex = 0x0284c7, playerFaceEmoji = '🙂';
+        let auraMultiplier = 1, trailMultiplier = 1;
+
+        function saveProgress() {
+            const data = { speed, level, trophies, rebirths, playerName, playerSkinHex, playerFaceEmoji, auraMultiplier, trailMultiplier };
+            localStorage.setItem('speed_keyboard_full_save', JSON.stringify(data));
+        }
+
+        function loadProgress() {
+            const saved = localStorage.getItem('speed_keyboard_full_save');
+            if (saved) {
+                try {
+                    const data = JSON.parse(saved);
+                    speed = data.speed || 1; level = data.level || 1; trophies = data.trophies || 0;
+                    rebirths = data.rebirths || 0; playerName = data.playerName || playerName;
+                    playerSkinHex = data.playerSkinHex || 0x0284c7; playerFaceEmoji = data.playerFaceEmoji || '🙂';
+                    auraMultiplier = data.auraMultiplier || 1; trailMultiplier = data.trailMultiplier || 1;
+                } catch(e) {}
+            }
+        }
+
+        loadProgress();
+
+        document.getElementById('playerNameInput').value = playerName;
+        document.getElementById('speedVal').textContent = speed;
+        document.getElementById('levelVal').textContent = level;
+        document.getElementById('trophyVal').textContent = trophies;
+        document.getElementById('rebirthVal').textContent = rebirths;
+
+        const container = document.getElementById('viewport');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x334155);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1.3); scene.add(ambientLight);
+        const light = new THREE.PointLight(0xffffff, 1.2, 120); light.position.set(0, 20, 0); scene.add(light);
+
+        // بناء الغرفة
+        const roomWidth = 130, roomHeight = 35, roomDepth = 130;
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, side: THREE.DoubleSide, roughness: 0.6 });
+
+        const ceilGeo = new THREE.PlaneGeometry(roomWidth, roomDepth);
+        const ceilingMesh = new THREE.Mesh(ceilGeo, wallMat); ceilingMesh.position.set(20, roomHeight, 0); ceilingMesh.rotation.x = Math.PI / 2; scene.add(ceilingMesh);
+
+        const wallBackGeo = new THREE.PlaneGeometry(roomWidth, roomHeight);
+        const wallBack = new THREE.Mesh(wallBackGeo, wallMat); wallBack.position.set(20, roomHeight / 2, -roomDepth / 2); scene.add(wallBack);
+        const wallFront = new THREE.Mesh(wallBackGeo, wallMat); wallFront.position.set(20, roomHeight / 2, roomDepth / 2); wallFront.rotation.y = Math.PI; scene.add(wallFront);
+
+        const wallSideGeo = new THREE.PlaneGeometry(roomDepth, roomHeight);
+        const wallLeft = new THREE.Mesh(wallSideGeo, wallMat); wallLeft.position.set(-roomWidth / 2 + 20, roomHeight / 2, 0); wallLeft.rotation.y = Math.PI / 2; scene.add(wallLeft);
+        const wallRight = new THREE.Mesh(wallSideGeo, wallMat); wallRight.position.set(roomWidth / 2 + 20, roomHeight / 2, 0); wallRight.rotation.y = -Math.PI / 2; scene.add(wallRight);
+
+        // كيبورد الحروف الإنجليزية
+        const keysLetters = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"];
+        const keyboardPads = [];
+
+        function createTextureForLetter(letter, bgColor) {
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bgColor; ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'Bold 70px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(letter, 64, 64);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const keyWidth = 3, keyDepth = 3;
+        const keyGeo = new THREE.BoxGeometry(keyWidth, 0.4, keyDepth);
+        let colorToggle = false;
+
+        for (let x = -40; x <= 20; x += keyWidth) {
+            for (let z = -55; z <= 55; z += keyDepth) {
+                colorToggle = !colorToggle;
+                const activeColor = colorToggle ? '#ec4899' : '#78350f';
+                const letter = keysLetters[Math.floor(Math.random() * keysLetters.length)];
+                const keyMesh = new THREE.Mesh(keyGeo, new THREE.MeshStandardMaterial({ map: createTextureForLetter(letter, activeColor), roughness: 0.4 }));
+                keyMesh.position.set(x, 0.2, z); scene.add(keyMesh); keyboardPads.push(keyMesh);
+            }
+        }
+
+        // البوابة والباركور
+        const gateMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 10, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, transparent: true, opacity: 0.7 }));
+        gateMesh.position.set(24, 5, 0); scene.add(gateMesh);
+
+        const obbyPlatforms = [];
+        const obbyGeo = new THREE.BoxGeometry(5, 1, 5);
+        const obbyMat = new THREE.MeshStandardMaterial({ color: 0xc084fc });
+        for (let i = 1; i <= 10; i++) {
+            const plat = new THREE.Mesh(obbyGeo, obbyMat); plat.position.set(30 + i * 8, i * 2.5, 0); scene.add(plat); obbyPlatforms.push(plat);
+        }
+
+        const trophyMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.4, 2.5, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.1 }));
+        trophyMesh.position.set(30 + 11 * 8, 28, 0); scene.add(trophyMesh);
+
+        // إنشاء الملمس الخاص بالوجه
+        function createFaceTexture(emoji) {
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffdbac'; ctx.fillRect(0, 0, 128, 128);
+            ctx.font = '80px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, 64, 64);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // إنشاء الشخصيات مع الوجوه
+        function createCharacterMesh(colorHex = 0x0284c7, emoji = '🙂') {
+            const group = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac });
+            const torsoMat = new THREE.MeshStandardMaterial({ color: colorHex });
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a });
+
+            const leftLegGroup = new THREE.Group(); leftLegGroup.position.set(-0.25, 0.8, 0);
+            const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.8, 0.35), legMat); leftLegMesh.position.set(0, -0.4, 0); leftLegGroup.add(leftLegMesh); group.add(leftLegGroup);
+
+            const rightLegGroup = new THREE.Group(); rightLegGroup.position.set(0.25, 0.8, 0);
+            const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.8, 0.35), legMat); rightLegMesh.position.set(0, -0.4, 0); rightLegGroup.add(rightLegMesh); group.add(rightLegGroup);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.5), torsoMat); torso.position.set(0, 1.25, 0); group.add(torso);
+
+            const faceMat = new THREE.MeshStandardMaterial({ map: createFaceTexture(emoji) });
+            const headMaterials = [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat];
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), headMaterials); head.position.set(0, 2.05, 0); group.add(head);
+
+            const leftArmGroup = new THREE.Group(); leftArmGroup.position.set(-0.6, 1.6, 0);
+            const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), skinMat); leftArmMesh.position.set(0, -0.4, 0); leftArmGroup.add(leftArmMesh); group.add(leftArmGroup);
+
+            const rightArmGroup = new THREE.Group(); rightArmGroup.position.set(0.6, 1.6, 0);
+            const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), skinMat); rightArmMesh.position.set(0, -0.4, 0); rightArmGroup.add(rightArmMesh); group.add(rightArmGroup);
+
+            return {
+                group, torso, head, leftLegGroup, rightLegGroup, leftArmGroup, rightArmGroup,
+                setSkin: (newColor, newEmoji) => {
+                    torso.material.color.setHex(newColor);
+                    if (newEmoji) head.material[4].map = createFaceTexture(newEmoji);
+                }
+            };
+        }
+
+        const player = createCharacterMesh(playerSkinHex, playerFaceEmoji);
+        const playerGroup = player.group;
+        scene.add(playerGroup);
+
+        function savePlayerName() {
+            const input = document.getElementById('playerNameInput').value.trim();
+            if (input) {
+                playerName = input;
+                saveProgress();
+                closeModal('nameModal');
+            }
+        }
+
+        function setPlayerSkin(hex, emoji) {
+            playerSkinHex = hex;
+            playerFaceEmoji = emoji;
+            player.setSkin(hex, emoji);
+            saveProgress();
+        }
+
+        // الدردشة والأونلاين
+        if (socket) {
+            socket.on('currentPlayers', (players) => {
+                Object.keys(players).forEach((id) => {
+                    if (id !== socket.id) addOtherPlayer(id, players[id]);
+                });
+            });
+
+            socket.on('newPlayer', (data) => addOtherPlayer(data.id, data));
+
+            socket.on('playerMoved', (data) => {
+                if (otherPlayers[data.id]) {
+                    otherPlayers[data.id].group.position.set(data.x, data.y, data.z);
+                    otherPlayers[data.id].group.rotation.y = data.rotationY;
+                    animateCharacter(otherPlayers[data.id], data.isMoving);
+                }
+            });
+
+            socket.on('chatMessage', (data) => {
+                appendChatMessage(data.name, data.msg);
+            });
+
+            socket.on('playerDisconnected', (id) => {
+                if (otherPlayers[id]) {
+                    scene.remove(otherPlayers[id].group);
+                    delete otherPlayers[id];
+                }
+            });
+        }
+
+        function addOtherPlayer(id, data) {
+            const remoteObj = createCharacterMesh(data.skin || 0xef4444, data.emoji || '🙂');
+            remoteObj.group.position.set(data.x, data.y, data.z);
+            scene.add(remoteObj.group);
+            otherPlayers[id] = remoteObj;
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if (msg) {
+                appendChatMessage(playerName, msg);
+                if (socket) socket.emit('chatMessage', { name: playerName, msg: msg });
+                input.value = '';
+            }
+        }
+
+        function appendChatMessage(name, msg) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'chat-msg';
+            div.innerHTML = `<span class="user">${name}:</span> ${msg}`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // أنميشن المشي
+        let walkTime = 0;
+        function animateCharacter(charObj, isMoving) {
+            if (isMoving) {
+                walkTime += 0.15;
+                const angle = Math.sin(walkTime) * 0.6;
+                charObj.leftLegGroup.rotation.x = angle;
+                charObj.rightLegGroup.rotation.x = -angle;
+                charObj.leftArmGroup.rotation.x = -angle;
+                charObj.rightArmGroup.rotation.x = angle;
+            } else {
+                charObj.leftLegGroup.rotation.x = 0; charObj.rightLegGroup.rotation.x = 0;
+                charObj.leftArmGroup.rotation.x = 0; charObj.rightArmGroup.rotation.x = 0;
+            }
+        }
+
+        // التحكم بالكاميرا بالمس
+        let camRadius = 8, camYaw = 0, camPitch = 15, activeCameraTouchId = null, previousTouchPos = { x: 0, y: 0 };
+        document.addEventListener('touchstart', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (!e.target.closest('#joystick-base') && !e.target.closest('#jump-btn') && !e.target.closest('.modal') && !e.target.closest('.win-modal') && !e.target.closest('#chat-container') && !e.target.classList.contains('top-btn')) {
+                    if (activeCameraTouchId === null) { activeCameraTouchId = touch.identifier; previousTouchPos = { x: touch.clientX, y: touch.clientY }; }
+                }
+            }
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (touch.identifier === activeCameraTouchId) {
+                    camYaw -= (touch.clientX - previousTouchPos.x) * 0.4;
+                    camPitch = Math.max(-10, Math.min(75, camPitch + (touch.clientY - previousTouchPos.y) * 0.4));
+                    previousTouchPos = { x: touch.clientX, y: touch.clientY };
+                }
+            }
+        });
+
+        document.addEventListener('touchend', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === activeCameraTouchId) activeCameraTouchId = null;
+            }
+        });
+
+        function toggleShiftLock() {
+            shiftLock = !shiftLock;
+            document.getElementById('shiftLockBtn').classList.toggle('active', shiftLock);
+            document.getElementById('shiftLockBtn').textContent = shiftLock ? "Shift Lock: ON" : "Shift Lock: OFF";
+            document.getElementById('crosshair').style.display = shiftLock ? "block" : "none";
+        }
+
+        // الجوستك والقفز
+        const joyBase = document.getElementById('joystick-base'), joyThumb = document.getElementById('joystick-thumb');
+        let joyActive = false, joyMove = { x: 0, y: 0 }, joyTouchId = null;
+        let velocityY = 0, isGrounded = true;
+        const gravity = -0.015, jumpStrength = 0.35;
+
+        function processJoystick(clientX, clientY) {
+            const rect = joyBase.getBoundingClientRect();
+            let deltaX = clientX - (rect.left + rect.width / 2), deltaY = clientY - (rect.top + rect.height / 2);
+            let dist = Math.hypot(deltaX, deltaY);
+            if (dist > 35) { deltaX = (deltaX / dist) * 35; deltaY = (deltaY / dist) * 35; }
+            joyThumb.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+            joyMove.x = deltaX / 35; joyMove.y = deltaY / 35;
+        }
+
+        joyBase.addEventListener('touchstart', (e) => { joyActive = true; joyTouchId = e.changedTouches[0].identifier; processJoystick(e.changedTouches[0].clientX, e.changedTouches[0].clientY); });
+        document.addEventListener('touchmove', (e) => { if (joyActive) { for (let i = 0; i < e.changedTouches.length; i++) { if (e.changedTouches[i].identifier === joyTouchId) processJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY); } } });
+        document.addEventListener('touchend', (e) => { for (let i = 0; i < e.changedTouches.length; i++) { if (e.changedTouches[i].identifier === joyTouchId) { joyActive = false; joyThumb.style.transform = 'translate(0,0)'; joyMove = { x: 0, y: 0 }; } } });
+
+        function playerJump() {
+            if (isGrounded) { velocityY = jumpStrength; isGrounded = false; playJumpSound(); }
+        }
+
+        document.getElementById('jump-btn').addEventListener('touchstart', (e) => { e.preventDefault(); playerJump(); }, { passive: false });
+
+        let lastPadTouched = null;
+        const keys = { w: false, a: false, s: false, d: false };
+        window.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.key.toLowerCase())) keys[e.key.toLowerCase()] = true; if (e.key === ' ') playerJump(); });
+        window.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.key.toLowerCase())) keys[e.key.toLowerCase()] = false; });
+
+        function updateGame() {
+            const totalMultiplier = Math.pow(2, trophies) * (rebirths + 1) * auraMultiplier * trailMultiplier;
+            document.getElementById('multiVal').textContent = `x${totalMultiplier}`;
+            const moveSpeed = (0.1 + speed * 0.015) * (totalMultiplier * 0.4);
+
+            let inputX = 0, inputZ = 0;
+            if (keys.w) inputZ -= 1; if (keys.s) inputZ += 1;
+            if (keys.a) inputX -= 1; if (keys.d) inputX += 1;
+            if (joyActive) { inputX = joyMove.x; inputZ = joyMove.y; }
+
+            const isMoving = Math.abs(inputX) > 0.1 || Math.abs(inputZ) > 0.1;
+            animateCharacter(player, isMoving);
+
+            playerGroup.position.y += velocityY; velocityY += gravity;
+
+            if (playerGroup.position.y <= 0) { playerGroup.position.y = 0; velocityY = 0; isGrounded = true; }
+            else {
+                obbyPlatforms.forEach(plat => {
+                    if (Math.abs(playerGroup.position.x - plat.position.x) < 2.5 && Math.abs(playerGroup.position.z - plat.position.z) < 2.5 && playerGroup.position.y >= plat.position.y + 0.5 && playerGroup.position.y <= plat.position.y + 1.2) {
+                        playerGroup.position.y = plat.position.y + 0.5; velocityY = 0; isGrounded = true;
+                    }
+                });
+            }
+
+            if (isMoving) {
+                const yawRad = THREE.MathUtils.degToRad(camYaw);
+                const moveVector = new THREE.Vector3(inputX, 0, inputZ).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yawRad);
+                const nextX = playerGroup.position.x + moveVector.x * moveSpeed;
+
+                if (!(level < 2 && nextX > 23.5 && nextX < 24.5 && Math.abs(playerGroup.position.z) < 6)) {
+                    playerGroup.position.x = nextX;
+                    playerGroup.position.z += moveVector.z * moveSpeed;
+                }
+                playerGroup.rotation.y = shiftLock ? yawRad + Math.PI : Math.atan2(moveVector.x, moveVector.z);
+            }
+
+            const pitchRad = THREE.MathUtils.degToRad(camPitch), yawRad = THREE.MathUtils.degToRad(camYaw);
+            camera.position.set(
+                playerGroup.position.x + camRadius * Math.sin(yawRad) * Math.cos(pitchRad),
+                playerGroup.position.y + 1.8 + camRadius * Math.sin(pitchRad),
+                playerGroup.position.z + camRadius * Math.cos(yawRad) * Math.cos(pitchRad)
+            );
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.2, playerGroup.position.z);
+
+            if (socket) {
+                socket.emit('playerMovement', {
+                    x: playerGroup.position.x,
+                    y: playerGroup.position.y,
+                    z: playerGroup.position.z,
+                    rotationY: playerGroup.rotation.y,
+                    skin: playerSkinHex,
+                    emoji: playerFaceEmoji,
+                    isMoving: isMoving
+                });
+            }
+
+            keyboardPads.forEach((pad) => {
+                if (Math.hypot(playerGroup.position.x - pad.position.x, playerGroup.position.z - pad.position.z) < 1.5 && lastPadTouched !== pad) {
+                    speed += 1; document.getElementById('speedVal').textContent = speed;
+                    playStepSound(); lastPadTouched = pad; pad.position.y = 0.05;
+                    saveProgress();
+                    setTimeout(() => { pad.position.y = 0.2; }, 150);
+                }
+            });
+
+            if (Math.hypot(playerGroup.position.x - trophyMesh.position.x, playerGroup.position.z - trophyMesh.position.z) < 2 && !trophyClaimedInThisRun) {
+                trophyClaimedInThisRun = true;
+                document.getElementById('winModal').style.display = 'block';
+            }
+        }
+
+        function claimTrophyAndRespawn() {
+            trophies += 1; saveProgress();
+            document.getElementById('trophyVal').textContent = trophies;
+            document.getElementById('winModal').style.display = 'none';
+            playerGroup.position.set(0, 0, 0);
+            trophyClaimedInThisRun = false;
+        }
+
+        function claimTrophyAndContinue() {
+            trophies += 1; saveProgress();
+            document.getElementById('trophyVal').textContent = trophies;
+            document.getElementById('winModal').style.display = 'none';
+            trophyClaimedInThisRun = false;
+        }
+
+        function doRebirth() {
+            if (speed >= 100) {
+                rebirths += 1; speed = 1;
+                document.getElementById('speedVal').textContent = speed;
+                document.getElementById('rebirthVal').textContent = rebirths;
+                saveProgress();
+            }
+        }
+
+        function buyAura(type, cost) {
+            if (trophies >= cost) {
+                trophies -= cost;
+                auraMultiplier = type === 'red' ? 2 : 5;
+                document.getElementById('trophyVal').textContent = trophies;
+                saveProgress(); closeModal('shopModal');
+            }
+        }
+
+        function openModal(id) { document.getElementById(id).style.display = 'block'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updateGame();
+            trophyMesh.rotation.y += 0.02;
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>
